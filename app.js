@@ -268,12 +268,18 @@ function createId() {
   return Math.random().toString(36).slice(2, 10);
 }
 
-function getTodayLocalDate() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
+function getTodayLocalDate(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function getRecentAssetHistory(history) {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - 364);
+  const firstDate = getTodayLocalDate(cutoff);
+  return history.filter((item) => item.date >= firstDate);
 }
 
 function loadAssetHistory() {
@@ -300,6 +306,12 @@ function saveAssetHistory() {
 }
 
 function upsertDailyAssetSnapshot(totalAsset) {
+  const recentHistory = getRecentAssetHistory(assetHistory);
+  if (recentHistory.length !== assetHistory.length) {
+    assetHistory = recentHistory;
+    saveAssetHistory();
+  }
+
   if (!Number.isFinite(totalAsset)) {
     return;
   }
@@ -416,7 +428,7 @@ function renderGrowthChart() {
   const chartWidth = 760;
   const chartHeight = 300;
   const padding = { top: 24, right: 22, bottom: 38, left: 64 };
-  const points = assetHistory.slice(-90);
+  const points = getRecentAssetHistory(assetHistory);
 
   if (points.length < 2) {
     growthChart.innerHTML = `
@@ -486,7 +498,7 @@ function renderGrowthChart() {
   const first = points[0].totalAsset;
   const last = points[points.length - 1].totalAsset;
   const growth = first ? ((last - first) / first) * 100 : 0;
-  growthChartLegend.textContent = `Last ${points.length} days: ${formatMoney(first, "TWD")} -> ${formatMoney(last, "TWD")} (${growth >= 0 ? "+" : ""}${growth.toFixed(2)}%)`;
+  growthChartLegend.textContent = `${points[0].date} to ${points[points.length - 1].date} (${points.length} daily snapshots): ${formatMoney(first, "TWD")} -> ${formatMoney(last, "TWD")} (${growth >= 0 ? "+" : ""}${growth.toFixed(2)}%)`;
 }
 
 async function refreshHoldingQuote(holding) {
